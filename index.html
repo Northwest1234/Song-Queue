@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คิวเพลง - เครื่องเล่น</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🎵 คิวเพลง</h1>
+  <form id="login">
+    <input id="pw" type="password" placeholder="รหัสเจ้าของ" required>
+    <button class="wide">เริ่ม</button>
+  </form>
+  <section id="player" hidden>
+    <div id="video"><div id="yt"></div></div>
+    <p><button id="skip" class="wide">ข้ามเพลง ⏭</button></p>
+    <div id="qr"></div>
+    <p style="text-align:center">สแกนเพื่อขอเพลง</p>
+    <ol id="list"></ol>
+  </section>
+  <p id="msg"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let password, yt, ready = false, queue = [], playing = null;
+const say = (t) => $('msg').textContent = t;
+
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player('yt', {
+    playerVars: { playsinline: 1 },
+    events: {
+      onReady: () => { ready = true; sync(); },
+      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) remove(playing); },
+      onError: () => remove(playing), // เพลงที่เล่นไม่ได้ให้ข้าม
+    },
+  });
+};
+
+function sync() {
+  renderQueue($('list'), queue, remove);
+  if (!ready) return;
+  const first = queue[0];
+  if (!first) { if (playing) yt.stopVideo(); playing = null; return; }
+  if (first.id !== playing) { playing = first.id; yt.loadVideoById(first.videoId); }
+}
+
+async function remove(id) {
+  if (!id) return;
+  try {
+    await api({ action: 'remove', id, password });
+    queue = queue.filter((s) => s.id !== id);
+    say('');
+    sync();
+  } catch (e) {
+    say(e.message);
+    // ถ้าลบไม่สำเร็จ ลองใหม่ ไม่ให้คิวค้าง
+    if (id === playing && yt.getPlayerState() !== YT.PlayerState.PLAYING) setTimeout(() => remove(id), 5000);
+  }
+}
+
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  password = $('pw').value;
+  try { await api({ action: 'login', password }); }
+  catch (err) { return say(err.message); }
+  say('');
+  $('login').hidden = true;
+  $('player').hidden = false;
+  new QRCode($('qr'), { text: location.origin + '/request.html', width: 200, height: 200 });
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.append(s);
+  poll((q) => { queue = q; sync(); }, (err) => say(err.message));
+};
+
+$('skip').onclick = () => remove(playing);
+</script>
+</body>
+</html>

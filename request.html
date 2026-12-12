@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ขอเพลง</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>🎶 ขอเพลง</h1>
+  <form id="form">
+    <input id="name" placeholder="ชื่อของคุณ" maxlength="30">
+    <input id="url" placeholder="วางลิงก์ YouTube" inputmode="url" required>
+    <button id="send" class="wide">ส่งเข้าคิว</button>
+  </form>
+  <p id="msg"></p>
+  <h2>คิวตอนนี้</h2>
+  <ol id="list"></ol>
+</main>
+<script src="common.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (t) => $('msg').textContent = t;
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  $('send').disabled = true;
+  say('กำลังส่ง...');
+  try {
+    const { title } = await api({ action: 'add', name: $('name').value, url: $('url').value });
+    say('เข้าคิวแล้ว: ' + title);
+    $('url').value = '';
+    renderQueue($('list'), (await api()).queue);
+  } catch (err) { say(err.message); }
+  $('send').disabled = false;
+};
+
+poll((q) => renderQueue($('list'), q), () => {});
+</script>
+</body>
+</html>
